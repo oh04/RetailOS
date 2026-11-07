@@ -23,6 +23,16 @@ public class StockAdjustmentEntity{
     @Column(name = "resulting_quantity", nullable = false) private int resultingQuantity;
     @Column(name = "created_at", nullable = false) private Instant createdAt;
 
+    @Column(name = "actor_id") private Long actorId;
+    @Column(name = "actor_email", columnDefinition = "text") private String actorEmail;
+    public Long getActorId() { return actorId; }
+    public String getActorEmail() { return actorEmail; }
+    public StockAdjustmentEntity(long productId, int change, int resultingQuantity, Long actorId, String actorEmail) {
+        this(productId, change, resultingQuantity);
+        this.actorId = actorId;
+        this.actorEmail = actorEmail;
+    }
+
     protected StockAdjustmentEntity() {}
 
     public StockAdjustmentEntity(long productId, int change, int resultingQuantity) {

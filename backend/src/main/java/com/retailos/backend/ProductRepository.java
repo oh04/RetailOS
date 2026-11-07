@@ -9,7 +9,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
+public interface ProductRepository extends JpaRepository<ProductEntity, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<ProductEntity> {
 
     List<ProductEntity> findAllByOrderByIdAsc();
     List<ProductEntity> findByQuantityLessThanEqualOrderByIdAsc(int threshold);
@@ -26,4 +26,7 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
 
     @Query ("select coalesce(sum(p.quantity), 0) from ProductEntity p")
     public long sumQuantities();
+    @Query("select new com.retailos.backend.InventorySummary(count(p), coalesce(sum(p.quantity), 0), " +
+           "coalesce(sum(case when p.quantity <= :threshold then 1 else 0 end), 0)) from ProductEntity p")
+    InventorySummary summarize(@Param("threshold") int threshold);
 }

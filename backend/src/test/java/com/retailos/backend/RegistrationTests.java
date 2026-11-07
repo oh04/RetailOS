@@ -1,7 +1,4 @@
 package com.retailos.backend;
-
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -9,75 +6,23 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
-import static org.junit.jupiter.api.Assertions.*;
+import com.jayway.jsonpath.JsonPath;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-
-@SpringBootTest
-@AutoConfigureMockMvc
-@WithMockUser(roles = "MANAGER")
+import static org.junit.jupiter.api.Assertions.*;
+@SpringBootTest @AutoConfigureMockMvc
 class RegistrationTests extends DatabaseTests {
-    private static final String PASSWORD = "FictionalPass123!";
-    @Autowired private MockMvc mvc;
-    @Autowired private AppUserRepository repository;
-    @Autowired private PasswordEncoder encoder;
-
-    @Test
-    void registersEmployee() throws Exception {
-        register("Employee@Example.test", PASSWORD, 201);
-        var user = repository.findByEmail("employee@example.test").orElseThrow();
-        assertEquals(UserRole.EMPLOYEE, user.getRole());
-        assertNotEquals(PASSWORD, user.getPasswordHash());
-        assertTrue(encoder.matches(PASSWORD, user.getPasswordHash()));
-    }
-
-    @Test
-    void rejectsDuplicate() throws Exception {
-        register("employee@example.test", PASSWORD, 201);
-        register("EMPLOYEE@example.test", "AnotherPassword123!", 409);
-        assertEquals(1L, repository.count());
-        assertTrue(encoder.matches(PASSWORD,
-                repository.findByEmail("employee@example.test").orElseThrow().getPasswordHash()));
-    }
-
-    @Test
-    void validatesInput() throws Exception {
-        for (String body : new String[]{"{}", "{\"email\":\"bad-email\",\"password\":\"FictionalPass123!\"}",
-                "{\"email\":\"employee@example.test\",\"password\":\"short\"}",
-                "{\"email\":\"employee@example.test\",\"password\":null}",
-                "{\"email\":null,\"password\":\"FictionalPass123!\"}"}) {
-            mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
-                    .andExpect(status().isBadRequest());
-        }
-        assertEquals(0L, repository.count());
-    }
-
-    @Test
-    void rejectsLongUtf8Password() throws Exception {
-        register("employee@example.test", "é".repeat(40), 400);
-        assertEquals(0L, repository.count());
-    }
-
-    @Test
-    void saltsPasswords() throws Exception {
-        register("first@example.test", PASSWORD, 201);
-        register("second@example.test", PASSWORD, 201);
-        var first = repository.findByEmail("first@example.test").orElseThrow();
-        var second = repository.findByEmail("second@example.test").orElseThrow();
-        assertNotEquals(first.getPasswordHash(), second.getPasswordHash());
-        assertTrue(encoder.matches(PASSWORD, second.getPasswordHash()));
-    }
-
-    private void register(String email, String password, int expectedStatus) throws Exception {
-        var result = mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\",\"role\":\"MANAGER\"}"))
-                .andExpect(status().is(expectedStatus));
-        if (expectedStatus == 201) {
-            result.andExpect(jsonPath("$.id").isNumber())
-                    .andExpect(jsonPath("$.email").value(email.toLowerCase(java.util.Locale.ROOT)))
-                    .andExpect(jsonPath("$.role").value("EMPLOYEE"))
-                    .andExpect(jsonPath("$.password").doesNotExist())
-                    .andExpect(jsonPath("$.passwordHash").doesNotExist());
-        }
-    }
+ @Autowired MockMvc mvc;@Autowired AppUserRepository users;@Autowired PasswordEncoder encoder;
+ @Test void rejectsUnprovisionedActivation()throws Exception{
+  mvc.perform(post("/api/auth/activate").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"employeeId\":\"0000001\",\"activationCode\":\"unknown\",\"password\":\"FictionalPass123!\"}")).andExpect(status().isBadRequest());assertEquals(0,users.count());
+ }
+ @Test void validatesActivationInput()throws Exception{
+  for(String body:new String[]{"{}","{\"employeeId\":\"bad\",\"activationCode\":\"code\",\"password\":\"short\"}"})mvc.perform(post("/api/auth/activate").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+ }
+ @Test void rejectsLongUtf8Password()throws Exception{
+  String body=mvc.perform(post("/api/users/provision").with(onDuty("boss","BOSS")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\"Alex\",\"role\":\"EMPLOYEE\"}")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+  mvc.perform(post("/api/auth/activate").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"employeeId\":\""+JsonPath.read(body,"$.employeeId")+"\",\"activationCode\":\""+JsonPath.read(body,"$.activationCode")+"\",\"password\":\""+"é".repeat(40)+"\"}")).andExpect(status().isBadRequest());
+ }
+ @Test void saltsPasswords(){String password="FictionalPass123!",first=encoder.encode(password),second=encoder.encode(password);assertNotEquals(first,second);assertTrue(encoder.matches(password,first));assertTrue(encoder.matches(password,second));assertFalse(encoder.matches("wrong",first));}
 }

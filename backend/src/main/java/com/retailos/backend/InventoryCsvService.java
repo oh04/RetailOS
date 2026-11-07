@@ -1,6 +1,7 @@
 package com.retailos.backend;
 
 import java.util.List;
+import java.time.LocalDate;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -12,14 +13,13 @@ public class InventoryCsvService {
         this.service = service;
     }
 
-    private String escapeCell(String value) {
-        String escaped = value.replace("\"", "\"\"");
-        return "\"" + escaped + "\"";
-    }
+    private String escapeCell(String value) { return CsvCells.quote(value); }
 
-    public String exportProducts(String category) {
+    public String exportProducts(String category) { return exportProducts(category, null, null); }
+
+    public String exportProducts(String category, LocalDate through, Integer threshold) {
         StringBuilder csv = new StringBuilder();
-        csv.append("id,name,quantity,category,expirationDate\r\n");
+        csv.append("id,name,floorQuantity,section,expirationDate,floorCapacity,backroomQuantity,alertPercent,price\r\n");
         List<Product> products;
         if (category == null) {
             products = service.getProducts();
@@ -27,6 +27,8 @@ public class InventoryCsvService {
             products = service.findProductsByCategory(category);
         }
         for (Product product : products) {
+            if (through != null && (product.expirationDate() == null || product.expirationDate().isAfter(through))) continue;
+            if (threshold != null && product.quantity() > threshold) continue;
             csv.append(escapeCell(String.valueOf(product.id())));
             csv.append(",");
             csv.append(escapeCell(product.name()));
@@ -42,6 +44,10 @@ public class InventoryCsvService {
                 expirationDate = product.expirationDate().toString();
             }
             csv.append(escapeCell(expirationDate));
+            csv.append(",").append(escapeCell(String.valueOf(product.floorCapacity())));
+            csv.append(",").append(escapeCell(String.valueOf(product.backroomQuantity())));
+            csv.append(",").append(escapeCell(String.valueOf(product.alertPercent())));
+            csv.append(",").append(escapeCell(product.price().setScale(2).toPlainString()));
             csv.append("\r\n");
         }
         return csv.toString();

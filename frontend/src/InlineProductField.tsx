@@ -1,0 +1,12 @@
+import { useState } from 'react'
+import type { Product } from './types'
+import { apiJson,errorMessage } from './api'
+type Props={product:Product;field:'name'|'quantity'|'floorCapacity'|'backroomQuantity'|'price'|'alertPercent'|'category';label:string;canManage:boolean;onSaved:(product:Product)=>void;sections?:string[]}
+export default function InlineProductField({product,field,label,canManage,onSaved,sections}:Props){
+ const [editing,setEditing]=useState(false),[value,setValue]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ const original=String(product[field]??(field==='alertPercent'?20:0))
+ function open(){if(canManage){setValue(original);setError('');setEditing(true)}}
+ async function save(){setBusy(true);setError('');try{onSaved(await apiJson<Product>(`/api/products/${product.id}/field`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({field,value})}));setEditing(false)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
+ if(!editing)return <span className={canManage?'inline-product-value':''} tabIndex={canManage?0:undefined} role={canManage?'button':undefined} aria-label={canManage?`Adjust ${label} for ${product.name}`:undefined} title={canManage?`Double-click to adjust ${label}`:undefined} onClick={e=>e.stopPropagation()} onDoubleClick={e=>{e.stopPropagation();open()}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();open()}}}>{field==='price'?`$${Number(original).toFixed(2)}`:original}</span>
+ return <form className="inline-product-editor" onClick={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()} onSubmit={e=>{e.preventDefault();void save()}} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'&&!busy)setEditing(false)}}>{field==='category'?<select aria-label={label} value={value} onChange={e=>setValue(e.target.value)} disabled={busy}>{(sections??[product.category]).map(s=><option key={s}>{s}</option>)}</select>:<input aria-label={label} autoFocus required value={value} type={field==='name'?'text':'number'} min={field==='alertPercent'?1:0} max={field==='name'?undefined:field==='alertPercent'?100:field==='price'?'9999999999.99':2147483647} maxLength={field==='name'?200:undefined} step={field==='price'?'0.01':'1'} disabled={busy} onChange={e=>setValue(e.target.value)}/>}<button disabled={busy}>Save</button><button type="button" disabled={busy} onClick={()=>setEditing(false)}>Cancel</button>{error&&<span role="alert">{error}</span>}</form>
+}

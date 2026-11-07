@@ -1,9 +1,7 @@
 package com.retailos.backend;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,26 +16,15 @@ import org.springframework.security.core.Authentication;
 @RestController
 public class AuthController {
 
-    private final RegistrationService service;
     private final AccountService accountService;
 
-    public AuthController(RegistrationService service, AccountService accountService) {
-        this.service = service;
+    public AuthController(AccountService accountService) {
         this.accountService = accountService;
     }
 
     @PostMapping("/api/auth/register")
     public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
-        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Password must be at most 72 UTF-8 bytes");
-        }
-        try {
-            UserResponse user = service.register(request.email(), request.password());
-            return ResponseEntity.status(HttpStatus.CREATED).body(user);
-        } catch (DataIntegrityViolationException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email was already registered");
-        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Ask your boss for an employee ID and activation code");
     }
 
     @GetMapping("/api/auth/csrf")

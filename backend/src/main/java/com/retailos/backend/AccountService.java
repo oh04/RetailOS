@@ -15,11 +15,11 @@ public class AccountService {
 
     public Optional<UserResponse> findByEmail(String email) {
         Optional<AppUserEntity> result = repository.findByEmail(email);
-        if (result.isEmpty()) {
+        if (result.isEmpty() || !result.get().isActive()) {
             return Optional.empty();
         }
         AppUserEntity account = result.get();
-        UserResponse response = new UserResponse(account.getId(), account.getEmail(), account.getRole());
+        UserResponse response = UserResponse.from(account);
         return Optional.of(response);
     }
 }

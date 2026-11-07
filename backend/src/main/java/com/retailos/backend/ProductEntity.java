@@ -21,6 +21,23 @@ public class ProductEntity {
     private LocalDate expirationDate;
 
 
+    @Column(nullable = false) private int floorCapacity;
+    @Column(nullable = false) private int backroomQuantity;
+    @Column(nullable = false) private int alertPercent = 20;
+    @Column(nullable = false, precision = 12, scale = 2) private java.math.BigDecimal price = java.math.BigDecimal.ZERO;
+    public int getFloorCapacity() { return floorCapacity; }
+    public void setFloorCapacity(int value) { floorCapacity = value; }
+    public int getBackroomQuantity() { return backroomQuantity; }
+    public void setBackroomQuantity(int value) { backroomQuantity = value; }
+    public int getAlertPercent() { return alertPercent; }
+    public void setAlertPercent(int value) { alertPercent = value; }
+    public java.math.BigDecimal getPrice() { return price; }
+    public void setPrice(java.math.BigDecimal value) { price = value; }
+    @Column(nullable=false) private java.time.Instant salesTrackingSince=java.time.Instant.now();
+    @Column private java.time.Instant lastSoldAt;
+    public java.time.Instant getSalesTrackingSince(){return salesTrackingSince;}
+    public java.time.Instant getLastSoldAt(){return lastSoldAt;}
+    public void markSold(){lastSoldAt=java.time.Instant.now();}
     protected ProductEntity() {}
 
     public ProductEntity(String name, int quantity) {

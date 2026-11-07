@@ -20,6 +20,7 @@ class SessionSecurityTests extends DatabaseTests {
     @Autowired private MockMvc mvc;
     @Autowired private AppUserRepository repository;
     @Autowired private PasswordEncoder encoder;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate sessionJdbc;
 
     @Test
     void publicHealth() throws Exception {
@@ -53,6 +54,9 @@ class SessionSecurityTests extends DatabaseTests {
                 .andExpect(status().isNoContent()).andReturn();
         MockHttpSession authenticated = (MockHttpSession) login.getRequest().getSession(false);
         assertNotNull(authenticated);
+        mvc.perform(get("/api/products").session(authenticated)).andExpect(status().isForbidden());
+        sessionJdbc.update("INSERT INTO shifts(user_id,starts_at,ends_at) SELECT id,CURRENT_TIMESTAMP-INTERVAL '1 minute',CURRENT_TIMESTAMP+INTERVAL '4 hours' FROM app_users WHERE email='employee@example.test'");
+        mvc.perform(post("/api/workforce/clock-in").session(authenticated).with(csrf())).andExpect(status().isOk());
         mvc.perform(get("/api/products").session(authenticated))
                 .andExpect(status().isOk());
         mvc.perform(post("/api/auth/logout").session(authenticated).with(csrf()))
@@ -72,10 +76,10 @@ class SessionSecurityTests extends DatabaseTests {
     @Test
     void requiresCsrf() throws Exception {
         String body = "{\"name\":\"Apples\",\"quantity\":3}";
-        mvc.perform(post("/api/products").with(user("manager").roles("MANAGER"))
+        mvc.perform(post("/api/products").with(onDuty("manager","MANAGER"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/products").with(user("manager").roles("MANAGER")).with(csrf())
+        mvc.perform(post("/api/products").with(onDuty("manager","MANAGER")).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated());
     }
@@ -100,10 +104,9 @@ class SessionSecurityTests extends DatabaseTests {
     }
 
     @Test
-    void publicRegistration() throws Exception {
+    void requiresBossProvisioning() throws Exception {
         mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"new@example.test\",\"password\":\"FictionalPass123!\"}"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.role").value("EMPLOYEE"));
+                        .content("{\"email\":\"new@example.test\",\"password\":\"FictionalPass123!\",\"birthday\":\"1995-06-15\",\"displayName\":\"Alex Demo\",\"phone\":\"555-010-1234\"}"))
+                .andExpect(status().isForbidden());
     }
 }

@@ -28,6 +28,15 @@ public class TaskEntity {
     @Column(name = "due_date")
     private LocalDate dueDate;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, columnDefinition = "text") private TaskPriority priority = TaskPriority.MEDIUM;
+    @Column(name = "assignee_id") private Long assigneeId;
+
+    public TaskPriority getPriority() { return priority; }
+    public void setPriority(TaskPriority priority) { this.priority = priority; }
+    public Long getAssigneeId() { return assigneeId; }
+    public void setAssigneeId(Long assigneeId) { this.assigneeId = assigneeId; }
+
     protected TaskEntity() {
     }
 

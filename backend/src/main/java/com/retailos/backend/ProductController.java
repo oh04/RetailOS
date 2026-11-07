@@ -40,6 +40,15 @@ public class ProductController {
         return productService.findProductsByCategory(category);
     }
 
+    @GetMapping("/api/products/page")
+    public PageResponse<Product> page(@RequestParam(required = false) String q,
+            @RequestParam(required = false) String category, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size, @RequestParam(defaultValue = "false") boolean lowStock) {
+        if (q != null && q.isBlank() || category != null && category.isBlank())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search filters must not be blank");
+        return productService.page(q, category, page, size, lowStock);
+    }
+
     @GetMapping("/api/products/{id}")
     public Product getProductById(@PathVariable long id) {
         Optional<Product> product = productService.findProductById(id);
@@ -63,12 +72,12 @@ public class ProductController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Query parameter can't be empty");
         }
         if(category == null){
-            return productService.searchProducts(query);
+            return productService.searchProducts(query, category);
         }else if(category.isBlank()){
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Category parameter can't be empty");
         }
         
-        return productService.searchProducts(query);
+        return productService.searchProducts(query, category);
     }
 
     @GetMapping("/api/products/{id}/adjustments")
@@ -96,22 +105,26 @@ public class ProductController {
     }
 
     @GetMapping("/api/products/export")
-    public ResponseEntity<String> exportProducts(@RequestParam(name = "category", required = false) String category){
+    public ResponseEntity<String> exportProducts(@RequestParam(name = "category", required = false) String category,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate through,
+            @RequestParam(required = false) Integer threshold){
         if(category != null && category.isBlank()){
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "category not found");
         }
-        return ResponseEntity.ok().header("Content-Type", "text/csv; charset=UTF-8").header("Content-Disposition", "attachment; filename=\"products.csv\"").body(inventoryCsvService.exportProducts(category));
+        if (threshold != null && threshold < 0)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Threshold must be nonnegative");
+        return ResponseEntity.ok().header("Content-Type", "text/csv; charset=UTF-8").header("Content-Disposition", "attachment; filename=\"products.csv\"").body(inventoryCsvService.exportProducts(category, through, threshold));
     }
 
     @PostMapping("/api/products")
     public ResponseEntity<Product> createProduct(@Valid @RequestBody CreateProductRequest request) {
-        Product product = productService.addProduct(request.name(), request.quantity(), request.category(), request.expirationDate());
+        Product product = productService.create(request);
         return ResponseEntity.created(URI.create("/api/products/" + product.id())).body(product);
     }
 
     @PutMapping("/api/products/{id}")
     public ResponseEntity<Product> updateProduct(@PathVariable long id, @Valid @RequestBody UpdateProductRequest request) {
-        Optional<Product> updatedProduct = productService.updateProduct(id, request.name(), request.quantity(), request.category(), request.expirationDate());
+        Optional<Product> updatedProduct = productService.update(id, request);
         if (updatedProduct.isPresent()) {
             return ResponseEntity.ok(updatedProduct.get());
         } else {

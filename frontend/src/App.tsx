@@ -1,8 +1,17 @@
 import { useEffect, useState } from 'react'
 import type { UserResponse } from './types'
 import AuthPanel from './AuthPanel'
-import Workspace from './Workspace'
-import { apiFetch } from './api'
+import AccountSetup from './AccountSetup'
+import WorkAccess from './WorkAccess'
+import RefreshButton from './RefreshButton'
+import { PreferencesProvider } from './preferences'
+import { usePreferences } from './PreferencesContext'
+import { apiFetch, sessionChanged, SESSION_EXPIRED } from './api'
+
+function AccountName() {
+    const { settings } = usePreferences()
+    return <>{settings.displayName.trim() || 'My account'}</>
+}
 
 function App() {
     const [user, setUser] = useState<UserResponse | null>(null)
@@ -10,6 +19,12 @@ function App() {
     const [sessionError, setSessionError] = useState('')
     const [loggingOut, setLoggingOut] = useState(false)
     const [logoutError, setLogoutError] = useState('')
+
+    useEffect(() => {
+        function expired() { setUser(null); setLogoutError('Your session expired. Sign in again.') }
+        window.addEventListener(SESSION_EXPIRED, expired)
+        return () => window.removeEventListener(SESSION_EXPIRED, expired)
+    }, [])
 
     useEffect(() => {
         const controller = new AbortController()
@@ -37,6 +52,7 @@ function App() {
                 const account: UserResponse = await response.json()
 
                 if (!controller.signal.aborted) {
+                    sessionChanged()
                     setUser(account)
                 }
             } catch {
@@ -63,16 +79,16 @@ function App() {
         return (
             <main className="app">
                 <p role="alert">{sessionError}</p>
-                <button type="button" onClick={() => window.location.reload()}>
-                    Retry connection
-                </button>
+                <RefreshButton label="Retry connection" onClick={() => window.location.reload()}/>
             </main>
         )
     }
 
     if (user === null) {
-        return <AuthPanel onAuthenticated={setUser} />
+        return <>{logoutError && <p role="status">{logoutError}</p>}<AuthPanel onAuthenticated={account => { sessionChanged(); setLogoutError(''); setUser(account) }} /></>
     }
+
+    if(user.setupRequired)return <AccountSetup user={user} onComplete={setUser}/>
 
     async function logout() {
         setLoggingOut(true)
@@ -85,6 +101,7 @@ function App() {
                 throw new Error('Sign out failed')
             }
 
+            sessionChanged()
             setUser(null)
         } catch {
             setLogoutError('Could not sign out. Please retry.')
@@ -94,9 +111,9 @@ function App() {
     }
 
     return (
-        <>
+        <PreferencesProvider key={user.id}>
             <div className="session-bar">
-                <span>Signed in as {user.email} — {user.role}</span>
+                <span><AccountName /> <small> · ID {user.employeeId??String(user.id).padStart(7,'0')}</small> <span className="badge">{user.role === 'BOSS' ? 'Boss' : user.role === 'MANAGER' ? 'Manager' : 'Employee'}</span></span>
 
                 <button
                     type="button"
@@ -109,8 +126,8 @@ function App() {
 
             {logoutError && <p role="alert">{logoutError}</p>}
 
-            <Workspace />
-        </>
+            <WorkAccess user={user} />
+        </PreferencesProvider>
     )
 }
 

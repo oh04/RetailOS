@@ -94,7 +94,7 @@ public class ApiEndpointTests extends DatabaseTests {
     public void rejectsNegativeThreshold() throws Exception {
         mockMvc.perform(get("/api/products/low-stock?threshold=-1"))
                 .andExpect(status().isBadRequest())
-                .andExpect(status().reason("Threshold must be a non-negative integer"));
+                .andExpect(jsonPath("$.detail").value("Threshold must be a non-negative integer"));
     }
 
     @Test

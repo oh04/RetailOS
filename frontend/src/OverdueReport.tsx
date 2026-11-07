@@ -1,6 +1,7 @@
+import DownloadLink from './DownloadLink'
 import { useState } from 'react'
 import type { Task } from './types'
-import { apiFetch } from './api'
+import { apiFetch, requireOk, errorMessage } from './api'
 
 function OverdueReport() {
     const [before, setBefore] = useState('')
@@ -17,15 +18,13 @@ function OverdueReport() {
         setHasLoaded(false)
         try {
             const response = await apiFetch(`/api/tasks/overdue?before=${before}`)
-            if (!response.ok) {
-                throw new Error('Request failed')
-            }
+            await requireOk(response)
             const data: Task[] = await response.json()
             setTasks(data)
             setReportedBefore(before)
             setHasLoaded(true)
-        } catch {
-            setError("Could not load the overdue-task report.")
+        } catch (error) {
+            setError(errorMessage(error))
         } finally {
             setLoading(false)
         }
@@ -47,13 +46,14 @@ function OverdueReport() {
                 </button>
             </form>
             {error && <p role="alert">{error}</p>}
+
             {hasLoaded && <p>Unfinished tasks due before {reportedBefore}</p>}
             {hasLoaded && tasks.length === 0 && <p>No unfinished tasks are overdue before this date.</p>}
-            <table>
+            <div className="table-scroll"><table>
                 <thead>
                     <tr>
                         <th>Task</th>
-                        <th>Status</th>
+                        <th>Status</th><th>Priority</th><th>Assignee ID</th>
                         <th>Due date</th>
                     </tr>
                 </thead>
@@ -61,12 +61,13 @@ function OverdueReport() {
                     {tasks.map((task) => (
                         <tr key={task.id}>
                             <td>{task.title}</td>
-                            <td>{task.status}</td>
+                            <td>{task.status}</td><td>{task.priority}</td><td>{task.assigneeId ?? 'Unassigned'}</td>
                             <td>{task.dueDate}</td>
                         </tr>
                     ))}
                 </tbody>
-            </table>
+            </table></div>
+            {hasLoaded&&<footer className="section-downloads"><span>Export overdue tasks</span><DownloadLink href={`/api/tasks/export?before=${reportedBefore}`} label="Download this report CSV"/></footer>}
         </section>
     )
 }

@@ -20,10 +20,10 @@ class ProductCsvTests extends DatabaseTests {
     @Test
     void downloadsProducts() throws Exception {
         jdbc.update("UPDATE products SET expiration_date = DATE '2030-06-15' WHERE id = 1");
-        String expected = "id,name,quantity,category,expirationDate\r\n"
-                + "\"1\",\"Whole Milk\",\"24\",\"Uncategorized\",\"2030-06-15\"\r\n"
-                + "\"2\",\"Wheat Bread\",\"15\",\"Uncategorized\",\"\"\r\n"
-                + "\"3\",\"Paper Towels\",\"32\",\"Uncategorized\",\"\"\r\n";
+        String expected = "id,name,floorQuantity,section,expirationDate,floorCapacity,backroomQuantity,alertPercent,price\r\n"
+                + "\"1\",\"Whole Milk\",\"24\",\"Uncategorized\",\"2030-06-15\",\"0\",\"0\",\"20\",\"0.00\"\r\n"
+                + "\"2\",\"Wheat Bread\",\"15\",\"Uncategorized\",\"\",\"0\",\"0\",\"20\",\"0.00\"\r\n"
+                + "\"3\",\"Paper Towels\",\"32\",\"Uncategorized\",\"\",\"0\",\"0\",\"20\",\"0.00\"\r\n";
         mvc.perform(get("/api/products/export"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/csv"))
@@ -35,7 +35,7 @@ class ProductCsvTests extends DatabaseTests {
     void escapesCells() throws Exception {
         jdbc.update("UPDATE products SET name = ?, category = ? WHERE id = 1",
                 "Milk, \"Fresh\"\nLarge", "Dairy, chilled");
-        String expectedRow = "\"1\",\"Milk, \"\"Fresh\"\"\nLarge\",\"24\",\"Dairy, chilled\",\"\"\r\n";
+        String expectedRow = "\"1\",\"Milk, \"\"Fresh\"\"\nLarge\",\"24\",\"Dairy, chilled\",\"\",\"0\",\"0\",\"20\",\"0.00\"\r\n";
         mvc.perform(get("/api/products/export"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(expectedRow)));
@@ -46,18 +46,18 @@ class ProductCsvTests extends DatabaseTests {
         jdbc.update("DELETE FROM products");
         mvc.perform(get("/api/products/export"))
                 .andExpect(status().isOk())
-                .andExpect(content().string("id,name,quantity,category,expirationDate\r\n"));
+                .andExpect(content().string("id,name,floorQuantity,section,expirationDate,floorCapacity,backroomQuantity,alertPercent,price\r\n"));
     }
     @Test
     void filtersExport() throws Exception {
         jdbc.update("UPDATE products SET category = 'Dairy' WHERE id = 1");
-        String expected = "id,name,quantity,category,expirationDate\r\n"
-                + "\"1\",\"Whole Milk\",\"24\",\"Dairy\",\"\"\r\n";
+        String expected = "id,name,floorQuantity,section,expirationDate,floorCapacity,backroomQuantity,alertPercent,price\r\n"
+                + "\"1\",\"Whole Milk\",\"24\",\"Dairy\",\"\",\"0\",\"0\",\"20\",\"0.00\"\r\n";
         mvc.perform(get("/api/products/export").param("category", "  dAiRy  "))
                 .andExpect(status().isOk()).andExpect(content().string(expected));
         mvc.perform(get("/api/products/export").param("category", "Produce"))
                 .andExpect(status().isOk())
-                .andExpect(content().string("id,name,quantity,category,expirationDate\r\n"));
+                .andExpect(content().string("id,name,floorQuantity,section,expirationDate,floorCapacity,backroomQuantity,alertPercent,price\r\n"));
     }
 
     @Test
