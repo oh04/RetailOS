@@ -37,7 +37,7 @@ abstract class DatabaseTests {
 
     @BeforeEach
     void resetProducts() {
-        jdbc.execute("TRUNCATE TABLE auth_attempts, requested_availability_windows, availability_requests, department_training, time_off_requests, staff_notifications, shift_callouts, shift_breaks, draft_breaks, schedule_department_state, schedule_drafts, schedule_weeks, unavailable_dates, availability_windows, employee_departments, scheduling_profiles, scheduling_demo_imports, departments, stock_batches, time_entries, shifts, pay_period_settings, demo_imports, backroom_pulls, sections, audit_events, app_users, tasks, stock_adjustments, products RESTART IDENTITY");
+        jdbc.execute("TRUNCATE TABLE punch_corrections, clock_in_overrides, auth_attempts, requested_availability_windows, availability_requests, department_training, time_off_requests, staff_notifications, shift_callouts, shift_breaks, draft_breaks, schedule_department_state, schedule_drafts, schedule_weeks, unavailable_dates, availability_windows, employee_departments, scheduling_profiles, scheduling_demo_imports, departments, stock_batches, time_entries, shifts, pay_period_settings, demo_imports, backroom_pulls, sections, audit_events, app_users, tasks, stock_adjustments, products RESTART IDENTITY");
         jdbc.update("UPDATE store_policy SET default_weekly_hours=320,slow_sales_days=30 WHERE id=1");
         jdbc.update("UPDATE store_hours SET opens_at=TIME '09:00',closes_at=TIME '21:00',closed=FALSE,staff_starts=TIME '09:00',staff_ends=TIME '21:00',staff_closed=FALSE");
         jdbc.update("INSERT INTO products (name, quantity) VALUES (?, ?)", "Whole Milk", 24);
